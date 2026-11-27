@@ -33,23 +33,41 @@ from sklearn.metrics import silhouette_score, accuracy_score
 from sklearn.model_selection import train_test_split
 
 
+def prepare_seasonal_sequences(series: pd.Series, season_length: int = 12) -> np.ndarray:
+    """Slice a monthly series into complete seasonal windows for clustering."""
+    values = series.to_numpy(dtype=float)
+    n = len(values) // season_length
+    if n < 2:
+        raise ValueError(
+            f"Need at least 2 complete seasons of length {season_length}; got {len(values)} points"
+        )
+    trimmed = values[: n * season_length]
+    return trimmed.reshape(n, season_length, 1)
+
+
 def run_clustering(data_scaled, config: dict, script_dir: Path):
     """Run clustering analysis."""
+    n_clusters = min(config["model"]["n_clusters"], len(data_scaled))
     print("\nFitting TimeSeriesKMeans model...")
     model = TimeSeriesKMeans(
-        n_clusters=config["model"]["n_clusters"],
+        n_clusters=n_clusters,
         metric=config["model"]["metric"],
         max_iter=config["model"]["max_iter"],
         random_state=42,
     )
-    
+
     labels = model.fit_predict(data_scaled)
-    
-    silhouette = silhouette_score(data_scaled.reshape(len(data_scaled), -1), labels)
+    flat = data_scaled.reshape(len(data_scaled), -1)
+    n_labels = len(np.unique(labels))
+
     print(f"\nClustering Results:")
-    print(f"  Silhouette Score: {silhouette:.4f}")
-    print(f"  Number of clusters: {config['model']['n_clusters']}")
-    
+    if n_labels >= 2 and len(data_scaled) > n_labels:
+        silhouette = silhouette_score(flat, labels)
+        print(f"  Silhouette Score: {silhouette:.4f}")
+    else:
+        print("  Silhouette Score: n/a (need >=2 clusters with multiple samples)")
+    print(f"  Number of clusters: {n_clusters}")
+
     return model, labels
 
 
@@ -166,43 +184,42 @@ def main():
         )
         
         print(f"Loaded {len(series)} data points")
-        
-        # Prepare data for tslearn
-        data = series.values.reshape(-1, 1)
-        
+
+        season_length = int(config.get("model", {}).get("season_length", 12))
+        print(f"\nPreparing seasonal sequences (length={season_length})...")
+        data = prepare_seasonal_sequences(series, season_length=season_length)
+        print(f"Prepared {len(data)} sequences")
+
         # NOTE: For clustering (unsupervised learning), scaling the entire dataset is acceptable
         # since there's no train/test split. However, if this code is adapted for prediction,
         # the data should be split first, then the scaler should be fit on training data only.
         print("\nScaling data for tslearn...")
         scaler = TimeSeriesScalerMeanVariance()
         data_scaled = scaler.fit_transform(to_time_series_dataset(data))
-        
+
         # Run clustering
         model, labels = run_clustering(data_scaled, config, script_dir)
-        
+
         # Create visualization
         print("\nCreating visualization...")
         fig, ax = plt.subplots(figsize=tuple(config.get("plotting", {}).get("figure_size", [12, 6])))
-        
-        colors = plt.cm.tab10(np.linspace(0, 1, config["model"]["n_clusters"]))
-        
-        for cluster_id in range(config["model"]["n_clusters"]):
-            cluster_mask = labels == cluster_id
-            cluster_data = data[cluster_mask.flatten()]
-            cluster_dates = series.index[cluster_mask.flatten()]
-            
-            ax.plot(
-                cluster_dates,
-                cluster_data,
-                "o",
-                color=colors[cluster_id],
-                markersize=config.get("plotting", {}).get("markersize", 4),
-                alpha=config.get("plotting", {}).get("alpha", 0.8),
-                label=f"Cluster {cluster_id + 1}",
-            )
-        
+
+        n_clusters = int(np.max(labels)) + 1 if len(labels) else 0
+        colors = plt.cm.tab10(np.linspace(0, 1, max(n_clusters, 1)))
+
+        for cluster_id in range(n_clusters):
+            cluster_mask = labels.ravel() == cluster_id
+            cluster_data = data[cluster_mask]
+            for i, seq in enumerate(cluster_data):
+                ax.plot(
+                    seq.ravel(),
+                    color=colors[cluster_id],
+                    alpha=config.get("plotting", {}).get("alpha", 0.8),
+                    label=f"Cluster {cluster_id + 1}" if i == 0 else None,
+                )
+
         ax.set_title(config.get("plot_titles", {}).get("tslearn_clustering", "tslearn Time Series Clustering"))
-        ax.set_xlabel("Date")
+        ax.set_xlabel("Time Step")
         ax.set_ylabel("Value")
         ax.legend(loc="best")
         ax.grid(True, alpha=0.3)

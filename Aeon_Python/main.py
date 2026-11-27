@@ -57,6 +57,17 @@ def parse_config(config_dict: dict, script_dir: Path) -> Config:
     figsize = tuple(plot_cfg.get("figsize", [16, 10]))
     dpi = int(plot_cfg.get("dpi", 150))
 
+    raw_colors = plot_cfg.get(
+        "colors",
+        ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b"],
+    )
+    # Support either a flat list or nested {clusters: [...], ...} map.
+    if isinstance(raw_colors, dict):
+        colors = list(raw_colors.get("clusters") or raw_colors.values())
+        colors = [c for c in colors if isinstance(c, str)]
+    else:
+        colors = list(raw_colors)
+
     return Config(
         data_path=common.data_path,
         date_col=common.date_col,
@@ -65,10 +76,7 @@ def parse_config(config_dict: dict, script_dir: Path) -> Config:
         n_clusters=int(cluster_cfg.get("n_clusters", 3)),
         distance=cluster_cfg.get("distance", "dtw"),
         season_length=int(cluster_cfg.get("season_length", 12)),
-        colors=plot_cfg.get(
-            "colors",
-            ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b"],
-        ),
+        colors=colors,
         output_dir=common.output_dir,
         output_plot=common.output_dir / config_dict["output"]["cluster_summary_plot"],
         figsize=figsize,
@@ -135,11 +143,19 @@ def main() -> None:
     
     # Fit clustering model
     print(f"\nFitting TimeSeriesKMeans model ({config.distance} distance)...")
-    model = TimeSeriesKMeans(
-        n_clusters=config.n_clusters,
-        metric=config.distance,
-        random_state=42,
-    )
+    # aeon>=0.9 uses distance=; older releases used metric=.
+    try:
+        model = TimeSeriesKMeans(
+            n_clusters=config.n_clusters,
+            distance=config.distance,
+            random_state=42,
+        )
+    except TypeError:
+        model = TimeSeriesKMeans(
+            n_clusters=config.n_clusters,
+            metric=config.distance,
+            random_state=42,
+        )
     
     labels = model.fit_predict(sequences)
     

@@ -47,7 +47,11 @@ def main():
         date_column=config["data"].get("date_col", "date"),
         value_column=config["data"].get("value_col", "value")
     )
-    
+    # ARIMA forecast requires a regular frequency index.
+    freq = config["data"].get("freq") or pd.infer_freq(series.index)
+    if freq:
+        series = series.asfreq(freq)
+
     print(f"Loaded {len(series)} data points")
     
     # Split train/test using consolidated evaluator
@@ -78,12 +82,13 @@ def main():
             random_seed=config["model"].get("random_seed", 42),
         )
         
-        # Create forecast index
+        # Create forecast index from the series frequency (not +1 day).
+        train_freq = train.index.freq or pd.infer_freq(train.index) or freq or "MS"
         forecast_index = pd.date_range(
-            start=train.index[-1] + pd.Timedelta(days=1),
-            periods=forecast_steps,
-            freq=pd.infer_freq(train.index) or "D"
-        )
+            start=train.index[-1],
+            periods=forecast_steps + 1,
+            freq=train_freq,
+        )[1:]
         
         bootstrap_forecast = pd.Series(mean_bs, index=forecast_index)
         bootstrap_ci_df = pd.DataFrame({
@@ -123,12 +128,13 @@ def main():
             confidence=1 - alpha,
         )
         
-        # Create forecast index
+        # Create forecast index from the series frequency (not +1 day).
+        train_freq = train.index.freq or pd.infer_freq(train.index) or freq or "MS"
         forecast_index = pd.date_range(
-            start=train.index[-1] + pd.Timedelta(days=1),
-            periods=forecast_steps,
-            freq=pd.infer_freq(train.index) or "D"
-        )
+            start=train.index[-1],
+            periods=forecast_steps + 1,
+            freq=train_freq,
+        )[1:]
         
         parametric_forecast = pd.Series(mean_param, index=forecast_index)
         parametric_ci_df = pd.DataFrame({

@@ -1,17 +1,19 @@
 data:
-  input_file: "us_all_sectors_generation_monthly.csv"
-  date_col: "date"
-  value_col: "value"
+  input_file: us_all_sectors_generation_monthly.csv
+  date_col: date
+  value_col: value
   test_size: 0.2
-
+  freq: MS
 model:
-  arima_order: [2, 1, 2]  # [p, d, q]
-  alpha: 0.05  # Significance level (95% CI)
-  n_bootstrap: 100  # Number of bootstrap samples
-  use_bootstrap: true  # Enable bootstrap confidence intervals
-  use_parametric: true  # Enable parametric confidence intervals
-  random_seed: 42  # Random seed for reproducibility
-
+  arima_order:
+  - 2
+  - 1
+  - 2
+  alpha: 0.05
+  n_bootstrap: 30
+  use_bootstrap: true
+  use_parametric: true
+  random_seed: 42
 plotting:
   style:
     spines:
@@ -22,17 +24,17 @@ plotting:
     grid: false
   legend:
     frameon: false
-    loc: "best"
-  figure_size: [15, 6]
+    loc: best
+  figure_size:
+  - 15
+  - 6
   dpi: 150
   colors:
-    - "k"
-    - "g"
-    - "r"
+  - k
+  - g
+  - r
   linewidth: 2
   markersize: 4
   alpha: 0.7
-
 plot_titles:
-  confidence_intervals: "Forecast with Confidence Intervals"
-
+  confidence_intervals: Forecast with Confidence Intervals

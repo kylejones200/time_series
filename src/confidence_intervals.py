@@ -47,9 +47,11 @@ def bootstrap_confidence_intervals(
     
     for i in range(n_bootstraps):
         try:
-            # Bootstrap resample with replacement
-            sample = data.sample(n=len(data), replace=True).sort_index()
-            
+            # Bootstrap resample values with replacement while keeping a
+            # unique, ordered index so ARIMA/statsmodels can forecast.
+            sample_values = np.random.choice(data.to_numpy(), size=len(data), replace=True)
+            sample = pd.Series(sample_values, index=data.index)
+
             # Fit model on bootstrap sample
             model = model_fit_func(sample)
             

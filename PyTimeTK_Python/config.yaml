@@ -1,10 +1,9 @@
 data:
-  input_file: "Net_generation_United_States_all_sectors_monthly.csv"
-  date_col: "date"
-  value_col: "value"
-  freq: "MS"
-
+  input_file: ercot_load_data.csv
+  date_col: date
+  value_col: values
+  freq: MS
 output:
-  pytimetk_plot: "eia_pytimetk_viz.png"
-  overview_plot: "eia_viz.png"
-  output_dir: "outputs"
+  pytimetk_plot: eia_pytimetk_viz.png
+  overview_plot: eia_viz.png
+  output_dir: outputs
