@@ -25,44 +25,58 @@ from src import (
 )
 from src.evaluator import Evaluator
 
-from merlion.models.forecast.prophet import ProphetForecaster
 from merlion.models.forecast.arima import Arima, ArimaConfig
 from merlion.models.anomaly.isolation_forest import IsolationForest
-from merlion.models.anomaly.auto_encoder import AutoEncoder
 from merlion.utils import TimeSeries
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 
 def create_forecaster(config: dict):
     """Create Merlion forecaster based on config."""
+    # Merlion 2.x: ProphetForecaster -> Prophet(+ProphetConfig).
+    params = dict(config["model"].get("forecaster_params", {}) or {})
+    max_steps = config["model"].get("forecast_horizon", params.pop("max_forecast_steps", 12))
+
+    def _prophet():
+        from merlion.models.forecast.prophet import Prophet, ProphetConfig
+        return Prophet(ProphetConfig(max_forecast_steps=max_steps, **params))
+
     forecaster_map = {
-        "Prophet": lambda: ProphetForecaster(
-            **config["model"].get("forecaster_params", {})
-        ),
+        "Prophet": _prophet,
         "ARIMA": lambda: Arima(
             ArimaConfig(
                 order=tuple(config["model"].get("arima_order", [2, 1, 2])),
-                max_forecast_steps=config["model"].get("forecast_horizon", 12),
+                max_forecast_steps=max_steps,
             )
         ),
     }
-    
-    return forecaster_map.get(
-        config["model"]["forecaster_type"], forecaster_map["Prophet"]
-    )()
+
+    kind = config["model"].get("forecaster_type", "ARIMA")
+    if kind not in forecaster_map:
+        raise ValueError(f"Unknown forecaster_type: {kind}")
+    return forecaster_map[kind]()
 
 
 def create_anomaly_detector(config: dict):
     """Create Merlion anomaly detector based on config."""
+    def _autoencoder(**kwargs):
+        try:
+            from merlion.models.anomaly.auto_encoder import AutoEncoder
+        except ImportError as exc:
+            raise ImportError(
+                "Merlion AutoEncoder requires optional deep-learning extras"
+            ) from exc
+        return AutoEncoder(**kwargs)
+
     detector_map = {
         "IsolationForest": lambda: IsolationForest(
             **config["model"].get("detector_params", {})
         ),
-        "AutoEncoder": lambda: AutoEncoder(
+        "AutoEncoder": lambda: _autoencoder(
             **config["model"].get("detector_params", {})
         ),
     }
-    
+
     return detector_map.get(
         config["model"]["detector_type"], detector_map["IsolationForest"]
     )()

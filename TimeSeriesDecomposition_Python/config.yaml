@@ -1,14 +1,11 @@
 data:
-  input_file: "us_all_sectors_generation_monthly.csv"
-  date_col: "date"
-  value_col: "value"
-  freq: "MS"
-
+  input_file: us_all_sectors_generation_monthly.csv
+  date_col: date
+  value_col: value
+  freq: MS
 model:
   period: 12
-
 output:
-  decomposition_plot: "eia_patterns.png"
-  seasonal_plot: "eia_seasonal_subseries.png"
-  output_dir: "outputs"
-
+  decomposition_plot: eia_patterns.png
+  seasonal_plot: eia_seasonal_subseries.png
+  output_dir: outputs

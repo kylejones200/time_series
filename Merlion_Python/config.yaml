@@ -5,14 +5,13 @@ data:
   test_size: 0.2
 model:
   task: forecast
-  forecaster_type: ARIMA
+  forecaster_type: Prophet
   forecaster_params:
     max_forecast_steps: 100
   arima_order:
   - 2
   - 1
   - 2
-  detector_type: IsolationForest
   detector_params:
     threshold: 3.0
   forecast_horizon: 12
